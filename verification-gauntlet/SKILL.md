@@ -27,11 +27,35 @@ you are allowed to say you're finished.**
    don't count.
 2. **Never lower a gate.** Don't drop a threshold, skip a test, or silence a warning.
    The whole arrangement rests on the gates being honest. The moment you soften one,
-   the human has no remaining reason to trust you.
+   the human has no remaining reason to trust you. (Picking the right tier below is not
+   lowering a gate. Passing work off as smaller than it is, is.)
 3. **Stop where gates can't see.** Some mistakes no test will ever catch. When you
    reach one, don't decide alone — ask. (List below.)
 
+## Pick the tier first
+
+How deep you check depends on how risky the change is. When you start, state the tier
+and why in one sentence. Judge by **what the change touches**, not by line count: one
+line in payment code is risky, a typo fixed across ten files is small.
+
+| Tier | When | What to run |
+|---|---|---|
+| **Small** | No logic changes: copy, translations, color, spacing, comments, docs | Lint/type check for what you touched and its related test if there is one, once. If the change is visible, one screenshot |
+| **Normal** | Everything else: features, bug fixes, refactors | If behavior changes, a red test first. Only the related tests while working, then every gate once at the end. No mutation testing |
+| **Risky** | Anything on the "stop and ask" list; also concurrency, possible data loss, and bugs that are hard to reproduce | Every gate, plus mutation testing on the changed modules. Repeat as much as needed |
+
+- **When unsure, pick the higher tier.** If the work turns out to touch something
+  riskier, move up and say so. Never move down once you've started.
+- **A stricter repo rule wins.** If the repo's CLAUDE.md, development docs, or CI ask for
+  more (mutation testing before merge, for example), do that.
+- **Don't re-run a gate that passed.** If the code hasn't changed since, the result stands.
+- **If the user names a tier, use it.** If they ask for a lower tier on risky work, say in
+  one sentence what will go unchecked.
+
 ## The loop
+
+These steps are for Normal and Risky work. For Small work, make the change, run the check
+from the table, and send the short report.
 
 **0 — Find the gates.** Before touching anything, learn what this repo enforces:
 `package.json` scripts, `Makefile`, CI workflows, `pyproject.toml`, test config. Don't
@@ -52,15 +76,16 @@ step is where the whole system rots most quietly.
 Don't add capability nobody asked for — under this arrangement, untested code is
 unproven code.
 
-**4 — Run every gate.** Not just the test you touched: type check, lint, the full
-suite, coverage. All of them, in order.
+**4 — Run every gate.** Once, when the work is finished: type check, lint, the full
+suite, coverage. While working, run only the tests for what you touched. If a gate comes
+up red, fix it, then re-run that gate and whatever the fix affects.
 
-**5 — Run mutation testing** on the modules you changed. This is the only tool that
+**5 — Run mutation testing (Risky only)** on the modules you changed. This is the only tool that
 catches coverage lying to you: a test with no assertions covers a file completely and
 kills nothing. Every surviving mutant is real behavior your tests missed — either
 strengthen the test or explain in the report why that mutant is harmless.
 
-**6 — Report the evidence** in the format below.
+**6 — Report the evidence** in the format for the tier, below.
 
 ## Gates and their blind spots
 
@@ -128,20 +153,29 @@ This isn't a permission ritual. It's that the risk genuinely sits outside the ga
 ## Report format
 
 The user won't read the code. So the report doesn't describe code — it **presents
-evidence.** Use this structure:
+evidence.**
+
+For **Small** work, two lines are enough:
+
+```
+<What changed, in one sentence.>
+Tier: Small — <command> → <summary>
+```
+
+For **Normal** and **Risky** work:
 
 ```
 ## What changed
 <1-3 sentences at the behavior level. Not a file list. Not code.>
 
-## Gates
+## Gates (tier: <Normal | Risky> — <why>)
 typecheck   ✅  <command> → <summary>
 lint        ✅  <command> → <summary>
 tests       ✅  142 passed / 0 failed  (7 new)
 coverage    ✅  91.2%  (threshold 85%, was 90.4%)
-mutation    ⚠️  78%  (threshold 75%) — 3 mutants survived
+mutation    ⚠️  78%  (threshold 75%) — 3 mutants survived   (Normal: "not run, tier Normal")
 
-## Surviving mutants
+## Surviving mutants   (Risky only)
 <For each: where, why it survived, what you decided.>
 
 ## Left to your judgement
